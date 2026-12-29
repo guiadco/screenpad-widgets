@@ -3,11 +3,13 @@
 The connector name (HDMI-1, HDMI-2...) can change between boots.
 """
 import math
+import os
 
 from gi.repository import Gdk, Gio, GLib
 
 VENDOR, PRODUCT = "TSB", "no-audio-HD"
 LANDSCAPE = 3
+BACKLIGHT = "/sys/class/backlight/asus_screenpad"
 MUTTER = ("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
           "org.gnome.Mutter.DisplayConfig")
 
@@ -17,6 +19,39 @@ def find():
         if m.get_manufacturer() == VENDOR and m.get_model() == PRODUCT:
             return m
     return None
+
+
+def wake():
+    """Powers the panel back on: it turns itself off a few seconds after losing its
+    picture (locked or blanked screen). Setting its brightness, even to the same
+    value, is what powers it on; logind lets the user do that without root."""
+    try:
+        with open(os.path.join(BACKLIGHT, "brightness")) as f:
+            level = max(1, int(f.read()))
+    except OSError:
+        return  # no such control on this model
+    Gio.bus_get_sync(Gio.BusType.SYSTEM).call_sync(
+        "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+        "org.freedesktop.login1.Session", "SetBrightness",
+        GLib.Variant("(ssu)", ("backlight", os.path.basename(BACKLIGHT), level)),
+        None, 0, 3000, None)
+
+
+def on_return(callback):
+    """Calls back when the screens turn on again and when the PC leaves sleep."""
+    def power(_bus, _sender, _path, _iface, _signal, args):
+        if args.unpack()[1].get("PowerSaveMode") == 0:
+            callback()
+
+    def sleep(_bus, _sender, _path, _iface, _signal, args):
+        if not args.unpack()[0]:
+            callback()
+    Gio.bus_get_sync(Gio.BusType.SESSION).signal_subscribe(
+        MUTTER[0], "org.freedesktop.DBus.Properties", "PropertiesChanged", MUTTER[1],
+        MUTTER[2], 0, power)
+    Gio.bus_get_sync(Gio.BusType.SYSTEM).signal_subscribe(
+        "org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep",
+        "/org/freedesktop/login1", None, 0, sleep)
 
 
 def _state(bus):

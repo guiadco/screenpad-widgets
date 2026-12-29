@@ -60,6 +60,13 @@ gapplication action dev.screenpad.Widgets toggle
 python3 -m unittest
 ```
 
+## After sleep or a locked screen
+
+The ScreenPad panel turns itself off a few seconds after losing its picture. The app
+powers it back on (through logind, no root needed) at startup, when the screens turn on
+again and when the PC wakes up. If it is ever still off, the keyboard shortcut bound to
+`toggle` also tries to power it on.
+
 ## Releases
 
 Every push to `main` runs the tests, then [semantic-release](https://semantic-release.org) picks the next

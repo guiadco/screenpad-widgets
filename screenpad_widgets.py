@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP_ID = "dev.screenpad.Widgets"
 HOLD_MS = 500  # how long to hold to turn the widgets on
 SLIP = 0.04    # movement allowed during a press (fraction of the pad size)
+WAKE_S, WAKE_EVERY_S = 20, 5  # how long and how often to try to power the panel on
 DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 MONTHS = ("January February March April May June July August September "
           "October November December").split()
@@ -47,7 +48,9 @@ class App(Gtk.Application):
         self.hold = 0
         self.wanted = False  # requested mode, applied once the finger is lifted
         self.art_url = None
-        self.rotated = self.forwarding = False
+        self.forwarding = False
+        self.missing = False
+        self.wake_ticks = 0
         self.spotify = Spotify(self.spotify_action, self.show_board, self.signing_in)
 
     def do_startup(self):
@@ -66,8 +69,9 @@ class App(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.build()
-        self.rotate()  # before showing: rotating moves open windows
+        self.expect_screen()
         self.place()
+        screen.on_return(self.expect_screen)
         Gdk.Display.get_default().get_monitors().connect(
             "items-changed", lambda *_: self.place())
         self.media = Media(self.show_media)
@@ -136,22 +140,46 @@ class App(Gtk.Application):
 
     def place(self):
         """Shows the window only on the ScreenPad, never on the main screen."""
-        monitor = screen.find()
-        if monitor:
-            self.rotated = False  # checked by tick(), once GNOME is ready
-            self.window.fullscreen_on_monitor(monitor)
+        if screen.find():
+            self.missing = False
+            if not self.window.get_visible():
+                self.rotate()  # before showing: rotating moves open windows
+                self.wake()  # the driver powers it on darker than asked: set it again
+            self.window.fullscreen_on_monitor(screen.find())
             self.window.present()
             return
+        if self.missing:
+            return
+        self.missing = True
         print("ScreenPad not found, widgets hidden", file=sys.stderr)
         if self.spotify.process:
             self.spotify.hide()
+        self.release()
         self.set_mode(False)
         self.window.set_visible(False)
+
+    def expect_screen(self):
+        """The ScreenPad should be on: for a while, tick() powers it on if missing.
+        Not permanent, so that it can still be turned off on purpose."""
+        self.wake_ticks = WAKE_S
+
+    def look_for_screen(self):
+        """A monitor that comes back has no name yet when GTK announces it, so
+        "items-changed" is not enough: keep looking."""
+        if screen.find():
+            self.place()
+        elif self.wake_ticks and self.wake_ticks % WAKE_EVERY_S == 0:
+            self.wake()
+
+    def wake(self):
+        try:
+            screen.wake()
+        except GLib.Error as e:
+            print(f"Cannot power the ScreenPad on: {e.message}", file=sys.stderr)
 
     def rotate(self):
         try:
             screen.ensure_landscape()
-            self.rotated = True
         except GLib.Error as e:
             print(f"Cannot rotate yet: {e.message}", file=sys.stderr)
 
@@ -174,17 +202,25 @@ class App(Gtk.Application):
 
     misplaced = 0
 
+    @staticmethod
+    def portrait():
+        monitor = screen.find()
+        size = monitor and monitor.get_geometry()
+        return bool(size) and size.height > size.width
+
     def tick(self):
         now = datetime.datetime.now()
         self.clock.set_label(now.strftime("%H:%M"))
         self.date.set_label(f"{DAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]}")
         self.board.update(self.metrics.sample())
         self.media.poll()
-        if self.window.get_visible():
-            if not self.rotated:
-                self.rotate()
-            else:
-                self.keep_in_place()
+        if not self.window.get_visible():
+            self.look_for_screen()
+        elif self.portrait():
+            self.rotate()  # GNOME was not ready, or changed it
+        else:
+            self.keep_in_place()
+        self.wake_ticks = max(0, self.wake_ticks - 1)
         if not self.source and self.window.get_visible():
             self.listen()  # pad missing at startup or lost (sleep): try again
         return True
@@ -220,6 +256,8 @@ class App(Gtk.Application):
         Gio.File.new_for_uri(url).load_contents_async(None, loaded)
 
     def show_spotify(self):
+        if not self.window.get_visible():
+            return
         self.spotify.set_mode_text(self.mode_label.get_label())
         self.spotify.show()
 
@@ -262,6 +300,9 @@ class App(Gtk.Application):
 
     def set_mode(self, on):
         """Switches mode, but never mid-touch: GNOME would miss the finger lifting."""
+        if on and not self.window.get_visible():
+            self.expect_screen()  # never grab the touchpad with nothing on screen
+            return
         self.wanted = on
         if not (self.pad.parser and self.pad.parser.touching):
             self.apply_mode()
@@ -320,8 +361,9 @@ class App(Gtk.Application):
             print(f"Touchpad lost: {e}", file=sys.stderr)
             self.lose_pad()
             return False
-        for event in events:
-            self.handle(*event)
+        if self.window.get_visible():
+            for event in events:
+                self.handle(*event)
         if self.wanted != self.widgets_on and not self.pad.parser.touching:
             self.apply_mode()
         return bool(self.source)
