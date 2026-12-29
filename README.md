@@ -59,3 +59,7 @@ python3 -m unittest
 ```
 
 Projet indépendant, sans lien avec ASUS ni Spotify.
+
+## Licence
+
+[MIT](LICENSE)
