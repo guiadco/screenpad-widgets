@@ -48,11 +48,12 @@ class App(Gtk.Application):
         self.wanted = False  # requested mode, applied once the finger is lifted
         self.art_url = None
         self.rotated = self.forwarding = False
-        self.spotify = Spotify(self.spotify_action, self.show_board)
+        self.spotify = Spotify(self.spotify_action, self.show_board, self.signing_in)
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        for name, fn in (("toggle", self.toggle), ("quit", self.quit)):
+        for name, fn in (("toggle", self.toggle), ("sign-in", self.spotify.sign_in),
+                         ("quit", self.quit)):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda *_a, fn=fn: fn())
             self.add_action(action)
@@ -126,8 +127,9 @@ class App(Gtk.Application):
             b.set_sensitive(False)
             self.controls[method] = b
             player.append(b)
+        self.spotify_label = label("♫  Spotify")
         bottom = Gtk.Box(spacing=24)
-        bottom.append(self.button(label("♫  Spotify"), self.show_spotify, "spotify"))
+        bottom.append(self.button(self.spotify_label, self.show_spotify, "spotify"))
         bottom.append(player)
         self.root.append(bottom)
         self.window.set_child(self.root)
@@ -226,7 +228,16 @@ class App(Gtk.Application):
         self.window.present()
 
     def spotify_action(self, action):
-        self.show_board() if action == "board" else self.toggle()
+        {"board": self.show_board, "toggle": self.toggle,
+         "sign-in": self.spotify.sign_in}[action]()
+
+    def signing_in(self, started):
+        """Signing in happens on the main screen, with the cursor and the keyboard."""
+        self.spotify_label.set_label("♫  Signing in…" if started else "♫  Spotify")
+        if started:
+            self.set_mode(False)
+        else:
+            self.show_spotify()
 
     # --- touch -----------------------------------------------------------
     def listen(self):
@@ -322,10 +333,10 @@ class App(Gtk.Application):
             if in_bar and x > 0.70:
                 self.forwarding = False
                 return False
-            self.forwarding = self.widgets_on and not in_bar
             if in_bar and x < 0.30 and self.widgets_on:
                 self.show_board()
                 return True
+            self.forwarding = self.widgets_on  # the bar's middle holds "Sign in"
         if self.forwarding:
             self.spotify.touch(kind, x, y)
             if kind in ("up", "cancel"):

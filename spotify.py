@@ -31,7 +31,8 @@ INJECT = """(() => {
   const add = () => {
     if (!document.body || document.getElementById('screenpad-bar')) return;
     const bar = document.createElement('div'); bar.id = 'screenpad-bar';
-    for (const [text, action] of [['‹ Dashboard', 'board'], [mode, 'toggle']]) {
+    for (const [text, action] of [['‹ Dashboard', 'board'], ['Sign in', 'sign-in'],
+                                  [mode, 'toggle']]) {
       const b = document.createElement('button');
       b.textContent = text; b.dataset.action = action;
       b.onclick = () => window.screenpad(action);
@@ -44,15 +45,24 @@ INJECT = """(() => {
     const b = document.querySelector('#screenpad-bar [data-action=toggle]');
     if (b) b.textContent = text;
   };
-  add(); setInterval(add, 1000);
-  addEventListener('DOMContentLoaded', add);
+  const refresh = () => {
+    add();
+    const b = document.querySelector('#screenpad-bar [data-action=sign-in]');
+    const signedOut = location.hostname === 'accounts.spotify.com' ||
+        document.querySelector('[data-testid=login-button]');
+    if (b) b.style.visibility = signedOut ? 'visible' : 'hidden';
+  };
+  refresh(); setInterval(refresh, 1000);
+  addEventListener('DOMContentLoaded', refresh);
 })()"""
 
 
 class Spotify:
-    def __init__(self, on_action, on_closed, profile=PROFILE):
+    def __init__(self, on_action, on_closed, on_sign_in, profile=PROFILE):
         self.on_action, self.on_closed, self.profile = on_action, on_closed, profile
-        self.process = None
+        self.on_sign_in = on_sign_in  # called with True, then False when it is over
+        self.process = self.sign_in_process = None
+        self.signing_in = False
         self.mode_text = ""
         self.reset()
 
@@ -63,6 +73,8 @@ class Spotify:
 
     # --- Chrome ----------------------------------------------------------
     def show(self):
+        if self.signing_in:
+            return
         self.visible = True
         if self.process is None:
             self.start()
@@ -124,11 +136,43 @@ class Spotify:
 
     def closed(self):
         process, self.process = self.process, None
+        process.poll()
         os.close(self.read_fd)
         os.close(self.write_fd)
         self.reset()
         GLib.timeout_add(500, lambda: process.poll() is None)  # avoids a zombie
         self.on_closed()
+        if self.signing_in:
+            self.open_sign_in()
+
+    # --- sign in ---------------------------------------------------------
+    def sign_in(self):
+        """Google refuses to sign in inside a controlled browser. So close ours and
+        open an ordinary Chrome window, that nothing controls, on the same profile."""
+        if self.signing_in:
+            return
+        self.signing_in = True
+        self.on_sign_in(True)
+        if self.process:
+            self.call("Browser.close", browser=True)  # closed() carries on
+        else:
+            self.open_sign_in()
+
+    def open_sign_in(self):
+        os.makedirs(self.profile, mode=0o700, exist_ok=True)
+        self.sign_in_process = subprocess.Popen(
+            ["google-chrome-stable", f"--user-data-dir={self.profile}", "--no-first-run",
+             "--no-default-browser-check", "--disable-background-mode", "--new-window",
+             "https://accounts.spotify.com/login"],
+            start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        GLib.timeout_add(500, self.wait_sign_in)
+
+    def wait_sign_in(self):
+        if self.sign_in_process.poll() is None:
+            return True
+        self.sign_in_process, self.signing_in = None, False
+        self.on_sign_in(False)
+        return False
 
     def call(self, method, params=None, done=None, browser=False):
         if self.process is None or (not browser and self.session is None):
@@ -159,7 +203,7 @@ class Spotify:
                 self.call("Browser.getWindowForTarget", {"targetId": info["targetId"]},
                           self.got_window, True)
         elif m.get("method") == "Runtime.bindingCalled" and m["params"]["name"] == "screenpad":
-            if m["params"]["payload"] in ("board", "toggle"):
+            if m["params"]["payload"] in ("board", "toggle", "sign-in"):
                 self.on_action(m["params"]["payload"])
 
     def attached(self, result):

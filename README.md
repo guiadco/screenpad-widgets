@@ -39,6 +39,7 @@ sudo usermod -aG input "$USER"   # then log out and back in
 | Hold the top right corner | Turns the widgets on |
 | Tap the top right corner | Gives the touchpad back |
 | Tap Spotify | Opens Spotify on the ScreenPad |
+| "Sign in" (only when signed out) | Opens a normal Chrome window to sign in to Spotify |
 | "‹ Dashboard" | Returns to the metrics, Spotify stays open |
 
 To switch from the keyboard too, add a shortcut in GNOME Settings with this command:
@@ -51,6 +52,7 @@ gapplication action dev.screenpad.Widgets toggle
 
 - In widgets mode the app grabs the touchpad (`EVIOCGRAB`), so the cursor stops moving. If the app stops, the kernel gives the touchpad back to GNOME.
 - Spotify runs in a separate Chrome with its own profile, driven through a private pipe (`--remote-debugging-pipe`) with no network port. The profile, which holds your Spotify session, stays in `~/.local/share/screenpad-widgets/spotify-profile`.
+- Google refuses sign-ins from a controlled browser. "Sign in" therefore closes that Chrome and opens an ordinary one, that nothing controls, on the same profile. Sign in, close the window, and Spotify comes back on the ScreenPad. `gapplication action dev.screenpad.Widgets sign-in` does the same.
 
 ## Tests
 
