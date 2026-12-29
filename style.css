@@ -1,0 +1,24 @@
+window { background: #0d0f14; color: #efefef; }
+.root { padding: 32px 36px; }
+.clock { font-size: 64px; font-weight: 700; }
+.date { font-size: 34px; color: #a4aab6; }
+.mode { font-size: 34px; font-weight: 600; padding: 24px 44px; }
+button { border: none; box-shadow: none; text-shadow: none; outline: none;
+  background: #20242e; color: #efefef; border-radius: 28px;
+  transition: transform 120ms ease-out; }
+button.pressed, button:active { transform: scale(0.95); filter: brightness(1.25); }
+.tile { background: #191919; border-radius: 24px; padding: 22px 28px; }
+.name { font-size: 32px; font-weight: 600; color: #b4b8c0; }
+.hero { font-size: 92px; font-weight: 700; }
+.value { font-size: 52px; font-weight: 700; }
+.detail { font-size: 30px; color: #a4aab6; }
+.alert { font-size: 28px; font-weight: 700; color: #fbb315; }
+.hero, .value, .detail, .clock { font-feature-settings: "tnum"; }
+.spotify { background: #1db954; color: #06220f; padding: 0 44px; }
+.spotify label { font-size: 42px; font-weight: 800; }
+.player { background: #191919; border-radius: 28px; padding: 18px 24px; }
+.title { font-size: 38px; font-weight: 700; }
+.artist { font-size: 30px; color: #a4aab6; }
+.control { min-width: 116px; min-height: 116px; border-radius: 58px; padding: 0; }
+.control:disabled { opacity: 0.3; }
+.off .spotify, .off .player { opacity: 0.45; }
