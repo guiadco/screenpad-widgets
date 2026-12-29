@@ -60,6 +60,19 @@ gapplication action dev.screenpad.Widgets toggle
 python3 -m unittest
 ```
 
+## Releases
+
+Every push to `main` runs the tests, then [semantic-release](https://semantic-release.org) picks the next
+version from the commit messages and publishes it on the
+[releases page](https://github.com/guiadco/screenpad-widgets/releases).
+
+| Commit message | Release |
+|---|---|
+| `fix: ...` | Patch (1.0.0 → 1.0.1) |
+| `feat: ...` | Minor (1.0.0 → 1.1.0) |
+| `feat!: ...` with a `BREAKING CHANGE: ...` footer | Major (1.0.0 → 2.0.0) |
+| `docs: ...`, `chore: ...`, `refactor: ...`, `test: ...`, `ci: ...` | None |
+
 Independent project, not affiliated with ASUS or Spotify.
 
 ## License
