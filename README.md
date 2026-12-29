@@ -1,56 +1,56 @@
-# Widgets ScreenPad
+# ScreenPad Widgets
 
-Un tableau de bord tactile pour le ScreenPad (l'écran-touchpad) des ZenBook Pro, sous Linux et GNOME Wayland.
+A touch dashboard for the ScreenPad (the touchpad that is also a screen) on ZenBook Pro laptops, for Linux and GNOME Wayland.
 
-![Le tableau de bord](docs/tableau-de-bord.png)
+![The dashboard](docs/dashboard.png)
 
-- **Métriques en direct** : processeur (total et par cœur), mémoire, températures, ventilateur, disque, réseau, batterie.
-- **Spotify** en plein écran sur le ScreenPad, utilisable au doigt.
-- **Lecture en cours** : titre, pochette, pause, piste précédente et suivante (MPRIS).
-- **Bascule widgets / touchpad** sur la même surface.
+- **Live metrics**: CPU (total and per core), memory, temperatures, fan, disk, network, battery.
+- **Spotify** full screen on the ScreenPad, controlled by touch.
+- **Now playing**: title, cover art, pause, previous and next track (MPRIS).
+- **Widgets / touchpad switch** on the same surface.
 
-## Matériel
+## Hardware
 
-Développé et testé sur un seul modèle : **ASUS ZenBook Pro 14 UX480FD**, Manjaro, GNOME 51.
-Sur un autre modèle, il faudra sans doute adapter :
+Developed and tested on a single model: **ASUS ZenBook Pro 14 UX480FD**, Manjaro, GNOME 51.
+On another model you will probably need to adapt:
 
-- `PREFIX` dans `touchpad.py` : le nom du pavé (`grep Name /proc/bus/input/devices`) ;
-- `VENDOR`, `PRODUCT` et `LANDSCAPE` dans `screen.py` : l'écran et son orientation ;
-- les noms de capteurs dans `metrics.py`.
+- `PREFIX` in `touchpad.py`: the touchpad name (`grep Name /proc/bus/input/devices`);
+- `VENDOR`, `PRODUCT` and `LANDSCAPE` in `screen.py`: the screen and its orientation;
+- the sensor names in `metrics.py`.
 
 ## Installation
 
-Il faut Python 3, PyGObject avec cairo, GTK 4, Google Chrome (pour Spotify), et l'accès au pavé tactile
-via le groupe `input` :
+You need Python 3, PyGObject with cairo, GTK 4, Google Chrome (for Spotify), and access to the
+touchpad through the `input` group:
 
 ```bash
-sudo usermod -aG input "$USER"   # puis fermer et rouvrir la session
+sudo usermod -aG input "$USER"   # then log out and back in
 ./install.sh
 ```
 
-> Le groupe `input` permet à tous tes programmes de lire le clavier et la souris. À activer en connaissance de cause.
+> The `input` group lets every program you run read your keyboard and mouse. Enable it knowingly.
 
-`install.sh` copie l'app dans `~/.local/share/screenpad-widgets` et la lance à l'ouverture de session.
+`install.sh` copies the app to `~/.local/share/screenpad-widgets` and starts it at login.
 
-## Utilisation
+## Usage
 
-| Geste | Effet |
+| Gesture | Effect |
 |---|---|
-| Appui maintenu en haut à droite | Active les widgets |
-| Tap en haut à droite | Rend le touchpad |
-| Tap sur Spotify | Ouvre Spotify sur le ScreenPad |
-| « ‹ Tableau de bord » | Revient aux métriques, Spotify reste ouvert |
+| Hold the top right corner | Turns the widgets on |
+| Tap the top right corner | Gives the touchpad back |
+| Tap Spotify | Opens Spotify on the ScreenPad |
+| "‹ Dashboard" | Returns to the metrics, Spotify stays open |
 
-Pour basculer aussi au clavier, ajoute un raccourci dans les Paramètres de GNOME avec cette commande :
+To switch from the keyboard too, add a shortcut in GNOME Settings with this command:
 
 ```bash
 gapplication action dev.screenpad.Widgets toggle
 ```
 
-## Fonctionnement
+## How it works
 
-- En mode widgets, l'app capture le pavé (`EVIOCGRAB`), donc le curseur ne bouge plus. Si elle s'arrête, le noyau rend le pavé à GNOME.
-- Spotify tourne dans un Chrome à part, avec son propre profil, piloté par un tube privé (`--remote-debugging-pipe`) sans port réseau. Le profil, qui contient ta session Spotify, reste dans `~/.local/share/screenpad-widgets/spotify-profile`.
+- In widgets mode the app grabs the touchpad (`EVIOCGRAB`), so the cursor stops moving. If the app stops, the kernel gives the touchpad back to GNOME.
+- Spotify runs in a separate Chrome with its own profile, driven through a private pipe (`--remote-debugging-pipe`) with no network port. The profile, which holds your Spotify session, stays in `~/.local/share/screenpad-widgets/spotify-profile`.
 
 ## Tests
 
@@ -58,8 +58,8 @@ gapplication action dev.screenpad.Widgets toggle
 python3 -m unittest
 ```
 
-Projet indépendant, sans lien avec ASUS ni Spotify.
+Independent project, not affiliated with ASUS or Spotify.
 
-## Licence
+## License
 
 [MIT](LICENSE)

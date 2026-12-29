@@ -1,22 +1,22 @@
-"""Le tableau de bord : tuiles, courbes d'une minute et jauges."""
+"""The dashboard: tiles, one-minute graphs and meters."""
 from collections import deque
 
 from gi.repository import Gtk, Pango
 
 ACCENT = (0x33 / 255, 0x8C / 255, 0xED / 255)
 TRACK = (0x33 / 255, 0x8C / 255, 0xED / 255, 0.18)
-STATES = {"Charging": "En charge", "Discharging": "Sur batterie", "Full": "Pleine",
-          "Not charging": "Branchée"}
+STATES = {"Charging": "Charging", "Discharging": "On battery", "Full": "Full",
+          "Not charging": "Plugged in"}
 
 
-def fr(value, digits=0):
-    return f"{value:.{digits}f}".replace(".", ",")
+def fmt(value, digits=0):
+    return f"{value:.{digits}f}"
 
 
 def size(value):
-    for unit in ("o", "Ko", "Mo", "Go", "To"):
-        if value < 1000 or unit == "To":
-            return f"{fr(value, 1 if value < 10 and unit != 'o' else 0)} {unit}"
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if value < 1000 or unit == "TB":
+            return f"{fmt(value, 1 if value < 10 and unit != 'B' else 0)} {unit}"
         value /= 1000
 
 
@@ -27,7 +27,7 @@ def label(css, **props):
 
 
 class Plot(Gtk.DrawingArea):
-    """kind : 'line' (dernière minute, 0-100), 'bars' (un par cœur) ou 'meter'."""
+    """kind: 'line' (last minute, 0-100), 'bars' (one per core) or 'meter'."""
 
     def __init__(self, kind, height, **props):
         super().__init__(content_height=height, hexpand=True, **props)
@@ -105,11 +105,11 @@ class Board(Gtk.Box):
         self.cpu_line, self.ram_line = Plot("line", 90, vexpand=True), Plot("line", 90, vexpand=True)
         self.cores, self.disk_bar = Plot("bars", 60), Plot("meter", 14)
         self.battery_bar = Plot("meter", 14)
-        self.cpu = Tile("Processeur", self.cpu_line, self.cores, big=True)
-        self.ram = Tile("Mémoire", self.ram_line, big=True)
-        self.temp, self.gpu = Tile("Temp. CPU"), Tile("Temp. GPU")
-        self.disk, self.net = Tile("Disque", self.disk_bar), Tile("Réseau")
-        self.battery = Tile("Batterie", self.battery_bar)
+        self.cpu = Tile("CPU", self.cpu_line, self.cores, big=True)
+        self.ram = Tile("Memory", self.ram_line, big=True)
+        self.temp, self.gpu = Tile("CPU temp"), Tile("GPU temp")
+        self.disk, self.net = Tile("Disk", self.disk_bar), Tile("Network")
+        self.battery = Tile("Battery", self.battery_bar)
         for tiles, grow in (((self.cpu, self.ram), True),
                             ((self.temp, self.gpu, self.disk, self.net, self.battery), False)):
             row = Gtk.Box(spacing=24, homogeneous=True, vexpand=grow)
@@ -119,31 +119,31 @@ class Board(Gtk.Box):
 
     def update(self, m):
         def degrees(v):
-            return "–" if v is None else f"{fr(v)} °C"
+            return "–" if v is None else f"{fmt(v)} °C"
 
-        self.cpu.set(f"{fr(m['cpu'])} %", f"{fr(m['freq'], 1)} GHz" if m["freq"] else "",
-                     "Très chargé" if m["cpu"] >= 90 else "")
+        self.cpu.set(f"{fmt(m['cpu'])}%", f"{fmt(m['freq'], 1)} GHz" if m["freq"] else "",
+                     "Busy" if m["cpu"] >= 90 else "")
         self.cpu_line.push(m["cpu"])
         self.cores.show(m["cores"])
         swap = f", swap {size(m['swap_used'])}" if m["swap_used"] > 1e6 else ""
-        self.ram.set(f"{fr(m['ram'])} %",
-                     f"{fr(m['ram_used'] / 1e9, 1)} sur {fr(m['ram_total'] / 1e9, 1)} Go{swap}",
-                     "Presque pleine" if m["ram"] >= 90 else "")
+        self.ram.set(f"{fmt(m['ram'])}%",
+                     f"{fmt(m['ram_used'] / 1e9, 1)} of {fmt(m['ram_total'] / 1e9, 1)} GB{swap}",
+                     "Almost full" if m["ram"] >= 90 else "")
         self.ram_line.push(m["ram"])
         self.temp.set(degrees(m["cpu_temp"]),
-                      "" if m["fan"] is None else f"Ventilo {fr(m['fan'])} tr/min",
-                      "Chaud" if (m["cpu_temp"] or 0) >= 90 else "")
+                      "" if m["fan"] is None else f"Fan {fmt(m['fan'])} rpm",
+                      "Hot" if (m["cpu_temp"] or 0) >= 90 else "")
         self.gpu.set(degrees(m["gpu_temp"]), f"SSD {degrees(m['ssd_temp'])}",
-                     "Chaud" if (m["gpu_temp"] or 0) >= 85 else "")
-        self.disk.set(f"{fr(m['disk'])} %", f"{size(m['disk_free'])} libres",
-                      "Plein" if m["disk"] >= 90 else "")
+                     "Hot" if (m["gpu_temp"] or 0) >= 85 else "")
+        self.disk.set(f"{fmt(m['disk'])}%", f"{size(m['disk_free'])} free",
+                      "Full" if m["disk"] >= 90 else "")
         self.disk_bar.show([m["disk"]])
         self.net.set(f"↓ {size(m['down'])}/s", f"↑ {size(m['up'])}/s")
         if m["battery"] is None:
             self.battery.set("–")
         else:
             state = STATES.get(m["battery_state"], m["battery_state"] or "")
-            watts = f", {fr(m['watts'])} W" if m["watts"] else ""
+            watts = f", {fmt(m['watts'])} W" if m["watts"] else ""
             low = m["battery"] <= 15 and m["battery_state"] == "Discharging"
-            self.battery.set(f"{fr(m['battery'])} %", state + watts, "Faible" if low else "")
+            self.battery.set(f"{fmt(m['battery'])}%", state + watts, "Low" if low else "")
             self.battery_bar.show([m["battery"]])

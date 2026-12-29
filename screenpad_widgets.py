@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Widgets pour le ScreenPad. Démarre en mode touchpad.
+"""Widgets for the ScreenPad. Starts in touchpad mode.
 
-Coin haut droit : appui maintenu pour activer les widgets, tap pour revenir
-au touchpad. Super+F6 bascule aussi."""
+Top right corner: hold to turn the widgets on, tap to go back to the touchpad.
+The "toggle" action can also be bound to a keyboard shortcut."""
 import datetime
 import os
 import sys
@@ -13,7 +13,6 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 from board import Board
-
 from media import Media
 from metrics import Metrics
 import screen
@@ -22,11 +21,11 @@ from touchpad import Touchpad
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_ID = "dev.screenpad.Widgets"
-HOLD_MS = 500  # durée de l'appui maintenu qui active les widgets
-SLIP = 0.04    # glissement toléré pendant un appui (part de la largeur du pavé)
-DAYS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
-MONTHS = ("janvier février mars avril mai juin juillet août septembre "
-          "octobre novembre décembre").split()
+HOLD_MS = 500  # how long to hold to turn the widgets on
+SLIP = 0.04    # movement allowed during a press (fraction of the pad size)
+DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
+MONTHS = ("January February March April May June July August September "
+          "October November December").split()
 
 
 def label(text="", css=None, **props):
@@ -46,7 +45,7 @@ class App(Gtk.Application):
         self.pressed = None
         self.start = (0, 0)
         self.hold = 0
-        self.wanted = False  # mode demandé, appliqué dès que le doigt est levé
+        self.wanted = False  # requested mode, applied once the finger is lifted
         self.art_url = None
         self.rotated = self.forwarding = False
         self.spotify = Spotify(self.spotify_action, self.show_board)
@@ -66,7 +65,7 @@ class App(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.build()
-        self.rotate()  # avant d'afficher : pivoter déplace les fenêtres ouvertes
+        self.rotate()  # before showing: rotating moves open windows
         self.place()
         Gdk.Display.get_default().get_monitors().connect(
             "items-changed", lambda *_: self.place())
@@ -83,7 +82,7 @@ class App(Gtk.Application):
         return b
 
     def build(self):
-        self.window = Gtk.ApplicationWindow(application=self, title="Widgets ScreenPad",
+        self.window = Gtk.ApplicationWindow(application=self, title="ScreenPad Widgets",
                                             decorated=False)
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         self.root.add_css_class("root")
@@ -94,7 +93,7 @@ class App(Gtk.Application):
         times = Gtk.Box(spacing=36, hexpand=True)
         times.append(self.clock)
         times.append(self.date)
-        self.mode_label = label("Maintenir pour les widgets")
+        self.mode_label = label("Hold for widgets")
         top = Gtk.Box()
         top.append(times)
         self.mode_button = self.button(self.mode_label, self.toggle, "mode")
@@ -108,7 +107,7 @@ class App(Gtk.Application):
         player = Gtk.Box(spacing=28, hexpand=True)
         player.add_css_class("player")
         self.art = Gtk.Image(pixel_size=116, icon_name="audio-x-generic-symbolic")
-        self.title = label("Rien en lecture", "title", xalign=0,
+        self.title = label("Nothing playing", "title", xalign=0,
                            ellipsize=Pango.EllipsizeMode.END)
         self.artist = label("", "artist", xalign=0, ellipsize=Pango.EllipsizeMode.END)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True,
@@ -134,14 +133,14 @@ class App(Gtk.Application):
         self.window.set_child(self.root)
 
     def place(self):
-        """N'affiche la fenêtre que sur le ScreenPad, jamais sur l'écran principal."""
+        """Shows the window only on the ScreenPad, never on the main screen."""
         monitor = screen.find()
         if monitor:
-            self.rotated = False  # vérifié par tick(), une fois GNOME prêt
+            self.rotated = False  # checked by tick(), once GNOME is ready
             self.window.fullscreen_on_monitor(monitor)
             self.window.present()
             return
-        print("ScreenPad introuvable, widgets masqués", file=sys.stderr)
+        print("ScreenPad not found, widgets hidden", file=sys.stderr)
         if self.spotify.process:
             self.spotify.hide()
         self.set_mode(False)
@@ -152,10 +151,10 @@ class App(Gtk.Application):
             screen.ensure_landscape()
             self.rotated = True
         except GLib.Error as e:
-            print(f"Rotation impossible pour l'instant : {e.message}", file=sys.stderr)
+            print(f"Cannot rotate yet: {e.message}", file=sys.stderr)
 
     def keep_in_place(self):
-        """GNOME peut déplacer la fenêtre quand les écrans changent : on la ramène."""
+        """GNOME may move the window when the monitors change: bring it back."""
         monitor, surface = screen.find(), self.window.get_surface()
         if not monitor or not surface:
             return
@@ -164,7 +163,7 @@ class App(Gtk.Application):
                 or self.window.get_width() != size.width
                 or self.window.get_height() != size.height):
             self.misplaced += 1
-            if self.misplaced >= 2:  # laisse une seconde aux transitions normales
+            if self.misplaced >= 2:  # give normal transitions a second to finish
                 self.misplaced = 0
                 self.window.unfullscreen()
                 self.window.fullscreen_on_monitor(monitor)
@@ -185,11 +184,11 @@ class App(Gtk.Application):
             else:
                 self.keep_in_place()
         if not self.source and self.window.get_visible():
-            self.listen()  # pavé absent au démarrage ou perdu (veille) : on réessaie
+            self.listen()  # pad missing at startup or lost (sleep): try again
         return True
 
     def show_media(self, info):
-        info = info or {"title": "Rien en lecture", "artist": "", "art": "",
+        info = info or {"title": "Nothing playing", "artist": "", "art": "",
                         "playing": False, "next": False, "previous": False, "none": True}
         self.title.set_label(info["title"])
         self.artist.set_label(info["artist"])
@@ -229,14 +228,14 @@ class App(Gtk.Application):
     def spotify_action(self, action):
         self.show_board() if action == "board" else self.toggle()
 
-    # --- tactile ---------------------------------------------------------
+    # --- touch -----------------------------------------------------------
     def listen(self):
-        """Écoute le pavé sans le capturer : le curseur continue de fonctionner."""
+        """Listens to the pad without grabbing it: the cursor keeps working."""
         try:
             self.pad.open()
         except OSError as e:
             if not self.pad_error:
-                print(f"Pavé indisponible : {e}", file=sys.stderr)
+                print(f"Touchpad unavailable: {e}", file=sys.stderr)
             self.pad_error = True
             return
         self.pad_error = False
@@ -251,7 +250,7 @@ class App(Gtk.Application):
         self.set_mode(not self.wanted)
 
     def set_mode(self, on):
-        """Change de mode, mais jamais doigt posé : GNOME raterait le lever du doigt."""
+        """Switches mode, but never mid-touch: GNOME would miss the finger lifting."""
         self.wanted = on
         if not (self.pad.parser and self.pad.parser.touching):
             self.apply_mode()
@@ -261,10 +260,10 @@ class App(Gtk.Application):
         if on != self.widgets_on:
             try:
                 if self.pad.fd is None:
-                    raise OSError("pavé non ouvert")
+                    raise OSError("touchpad not open")
                 self.pad.grab(on)
             except OSError as e:
-                print(f"Changement de mode impossible : {e}", file=sys.stderr)
+                print(f"Cannot switch mode: {e}", file=sys.stderr)
                 self.lose_pad()
                 return
         self.show_mode(on)
@@ -272,13 +271,13 @@ class App(Gtk.Application):
     def show_mode(self, on):
         self.widgets_on = self.wanted = on
         self.forwarding = False
-        self.mode_label.set_label("Revenir au touchpad" if on
-                                  else "Maintenir pour les widgets")
+        self.mode_label.set_label("Back to touchpad" if on
+                                  else "Hold for widgets")
         (self.root.remove_css_class if on else self.root.add_css_class)("off")
         self.spotify.set_mode_text(self.mode_label.get_label())
 
     def lose_pad(self):
-        """Ferme le pavé, ce qui le rend toujours à GNOME ; tick() le rouvrira."""
+        """Closes the pad, which always returns it to GNOME; tick() reopens it."""
         if self.source:
             GLib.source_remove(self.source)
             self.source = 0
@@ -287,7 +286,7 @@ class App(Gtk.Application):
         self.show_mode(False)
 
     def button_at(self, x, y):
-        if x > 0.70 and y < 0.17:  # tout le coin, bien plus facile à viser
+        if x > 0.70 and y < 0.17:  # the whole corner, much easier to hit
             return self.mode_button
         w = self.window.pick(x * self.window.get_width(), y * self.window.get_height(),
                              Gtk.PickFlags.DEFAULT)
@@ -307,7 +306,7 @@ class App(Gtk.Application):
         try:
             events = self.pad.read()
         except OSError as e:
-            print(f"Pavé perdu : {e}", file=sys.stderr)
+            print(f"Touchpad lost: {e}", file=sys.stderr)
             self.lose_pad()
             return False
         for event in events:
@@ -317,7 +316,7 @@ class App(Gtk.Application):
         return bool(self.source)
 
     def handle_spotify(self, kind, x, y):
-        """Transmet les gestes à Spotify. Renvoie False pour le coin de la bascule."""
+        """Forwards gestures to Spotify. Returns False for the mode switch corner."""
         if kind == "down":
             in_bar = y < BAR * ZOOM / self.window.get_height()
             if in_bar and x > 0.70:
@@ -337,9 +336,9 @@ class App(Gtk.Application):
     def held(self):
         self.hold = 0
         self.release()
-        self.wanted = True  # appliqué au lever du doigt
-        self.mode_label.set_label("Widgets activés")
-        self.spotify.set_mode_text("Widgets activés")
+        self.wanted = True  # applied when the finger lifts
+        self.mode_label.set_label("Widgets on")
+        self.spotify.set_mode_text("Widgets on")
         self.root.remove_css_class("off")
         return False
 
@@ -358,7 +357,7 @@ class App(Gtk.Application):
             self.release()
         elif kind == "move" and self.pressed:
             if max(abs(x - self.start[0]), abs(y - self.start[1])) > SLIP:
-                self.release()  # le doigt a glissé : on annule
+                self.release()  # the finger slid away: cancel
         elif kind == "up" and self.pressed:
             button = self.pressed
             self.release()

@@ -1,4 +1,4 @@
-"""Métriques système lues dans /proc et /sys. Une valeur absente vaut None."""
+"""System metrics read from /proc and /sys. Missing values are None."""
 import glob
 import os
 import time
@@ -24,7 +24,7 @@ class Metrics:
         self.cpu_prev, self.rates_prev = {}, None
 
     def sample(self):
-        # Les numéros hwmon changent d'un démarrage à l'autre : on cherche par nom.
+        # hwmon numbers change between boots: look sensors up by name.
         hw = {read(p + "/name"): p for p in glob.glob("/sys/class/hwmon/hwmon*")}
         disk = os.statvfs("/")
         total, free = disk.f_blocks * disk.f_frsize, disk.f_bavail * disk.f_frsize
@@ -66,7 +66,7 @@ class Metrics:
 
     def rates(self):
         down = up = 0
-        for path in glob.glob("/sys/class/net/*/device"):  # cartes physiques seulement
+        for path in glob.glob("/sys/class/net/*/device"):  # physical adapters only
             stats = os.path.dirname(path) + "/statistics/"
             down += number(stats + "rx_bytes") or 0
             up += number(stats + "tx_bytes") or 0

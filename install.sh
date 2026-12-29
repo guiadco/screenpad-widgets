@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installe l'app pour l'utilisateur courant et la lance à l'ouverture de session.
+# Installs the app for the current user and starts it at login.
 set -eu
 cd "$(dirname "$0")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/screenpad-widgets"
@@ -9,9 +9,9 @@ cp board.py media.py metrics.py screen.py screenpad_widgets.py spotify.py touchp
 cat > "$autostart/dev.screenpad.Widgets.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Widgets ScreenPad
+Name=ScreenPad Widgets
 Exec=/usr/bin/python3 "$data/screenpad_widgets.py"
 Icon=input-touchpad
 X-GNOME-Autostart-enabled=true
 EOF
-echo "Installé dans $data. L'app démarrera à la prochaine ouverture de session."
+echo "Installed in $data. The app will start at your next login."

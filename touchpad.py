@@ -1,9 +1,9 @@
-"""Lecture directe du pavé tactile du ScreenPad.
+"""Reads the ScreenPad touchpad directly.
 
-Sans capture, l'app écoute seulement : le touchpad marche normalement.
-Quand le pavé est « capturé » (EVIOCGRAB), GNOME ne reçoit plus ses événements :
-le curseur ne bouge plus et les doigts pilotent les widgets. Si l'app s'arrête,
-le noyau libère la capture tout seul.
+Without a grab the app only listens, and the touchpad works as usual.
+While the pad is grabbed (EVIOCGRAB), GNOME stops receiving its events: the
+cursor no longer moves and fingers control the widgets. If the app stops, the
+kernel releases the grab by itself.
 """
 import fcntl
 import glob
@@ -19,9 +19,9 @@ PREFIX = "GDX1515"
 
 
 class TouchParser:
-    """Transforme les événements bruts en ('down'|'move'|'cancel'|'up', x, y), x et y entre 0 et 1.
+    """Turns raw events into ('down'|'move'|'cancel'|'up', x, y), x and y from 0 to 1.
 
-    'cancel' signale un deuxième doigt : ce n'est plus un appui simple."""
+    'cancel' means a second finger landed: this is no longer a simple press."""
 
     def __init__(self, range_x, range_y):
         self.rx, self.ry = range_x, range_y
@@ -70,7 +70,7 @@ class Touchpad:
                     self.parser = TouchParser(self._range(fd, EVIOCGABS_X),
                                               self._range(fd, EVIOCGABS_Y))
             if self.fd is None:
-                raise OSError("pavé tactile du ScreenPad introuvable")
+                raise OSError("ScreenPad touchpad not found")
         except OSError:
             self.close()
             raise
@@ -91,7 +91,7 @@ class Touchpad:
         except BlockingIOError:
             return []
         if not data:
-            raise OSError("pavé tactile déconnecté")
+            raise OSError("touchpad disconnected")
         return self.parser.feed(data)
 
     def close(self):

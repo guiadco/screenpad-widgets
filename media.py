@@ -1,4 +1,4 @@
-"""Lecteur multimédia en cours, via MPRIS (Chrome, Spotify, Firefox...)."""
+"""The current media player, through MPRIS (Chrome, Spotify, Firefox...)."""
 from gi.repository import Gio, GLib
 
 PREFIX = "org.mpris.MediaPlayer2."
@@ -51,7 +51,7 @@ class Media:
 
     def _finish(self, found):
         self.busy = False
-        # Priorité à ce qui joue, puis au dernier lecteur affiché.
+        # Whatever is playing comes first, then the last player shown.
         found.sort(key=lambda f: (f[1].get("PlaybackStatus") != "Playing", f[0] != self.name))
         if not found:
             self.name = None
@@ -60,7 +60,7 @@ class Media:
         self.name, props = found[0]
         meta = props.get("Metadata", {})
         self.on_change({
-            "title": meta.get("xesam:title") or "Lecture en cours",
+            "title": meta.get("xesam:title") or "Now playing",
             "artist": ", ".join(meta.get("xesam:artist") or []),
             "art": meta.get("mpris:artUrl", ""),
             "playing": props.get("PlaybackStatus") == "Playing",

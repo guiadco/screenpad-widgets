@@ -1,7 +1,7 @@
-"""Spotify Web en plein écran sur le ScreenPad.
+"""Spotify Web, full screen on the ScreenPad.
 
-Un Chrome réservé à Spotify (profil à part), piloté par un tube privé : aucun
-port réseau n'est ouvert, et ce Chrome se ferme avec l'app.
+A Chrome used only for Spotify (separate profile), driven through a private pipe:
+no network port is opened, and this Chrome closes with the app.
 """
 import fcntl
 import json
@@ -14,8 +14,8 @@ from gi.repository import GLib
 import screen
 
 PROFILE = os.path.join(GLib.get_user_data_dir(), "screenpad-widgets", "spotify-profile")
-ZOOM = 2        # 1920x1080 affiché comme 960x540 : lisible sur 5,5 pouces
-BAR = 44        # hauteur de la barre ajoutée en haut, en pixels de page
+ZOOM = 2        # 1920x1080 shown as 960x540: readable on 5.5 inches
+BAR = 44        # height of the bar added at the top, in page pixels
 INJECT = """(() => {
   if (window.top !== window) return;
   const css = new CSSStyleSheet();
@@ -31,7 +31,7 @@ INJECT = """(() => {
   const add = () => {
     if (!document.body || document.getElementById('screenpad-bar')) return;
     const bar = document.createElement('div'); bar.id = 'screenpad-bar';
-    for (const [text, action] of [['‹ Tableau de bord', 'board'], [mode, 'toggle']]) {
+    for (const [text, action] of [['‹ Dashboard', 'board'], [mode, 'toggle']]) {
       const b = document.createElement('button');
       b.textContent = text; b.dataset.action = action;
       b.onclick = () => window.screenpad(action);
@@ -70,7 +70,7 @@ class Spotify:
             self.settle()
 
     def hide(self):
-        self.visible = False  # la musique continue
+        self.visible = False  # the music keeps playing
         self.settle()
 
     def area(self):
@@ -84,7 +84,7 @@ class Spotify:
         in_r, in_w = os.pipe()
         out_r, out_w = os.pipe()
 
-        def wire():  # Chrome lit ses ordres sur 3 et répond sur 4
+        def wire():  # Chrome reads commands on fd 3 and answers on 4
             r, w = (fcntl.fcntl(fd, fcntl.F_DUPFD, 50) for fd in (in_r, out_w))
             os.dup2(r, 3)
             os.dup2(w, 4)
@@ -93,7 +93,7 @@ class Spotify:
         self.process = subprocess.Popen(
             ["google-chrome-stable", f"--user-data-dir={self.profile}", "--no-first-run",
              "--no-default-browser-check", "--remote-debugging-pipe",
-             "--ozone-platform=x11",  # seul moyen de choisir l'écran sous GNOME
+             "--ozone-platform=x11",  # the only way to pick the monitor on GNOME
              f"--force-device-scale-factor={ZOOM * screen.xwayland_scale()}",
              f"--window-position={a['left']},{a['top']}",
              f"--window-size={a['width']},{a['height']}",
@@ -127,7 +127,7 @@ class Spotify:
         os.close(self.read_fd)
         os.close(self.write_fd)
         self.reset()
-        GLib.timeout_add(500, lambda: process.poll() is None)  # évite un zombie
+        GLib.timeout_add(500, lambda: process.poll() is None)  # avoids a zombie
         self.on_closed()
 
     def call(self, method, params=None, done=None, browser=False):
@@ -142,18 +142,18 @@ class Spotify:
         try:
             os.write(self.write_fd, json.dumps(message).encode() + b"\0")
         except BrokenPipeError:
-            pass  # on_data verra la fermeture
+            pass  # on_data will notice the closing
 
     def on_message(self, m):
         done = self.waiting.pop(m.get("id"), None)
         if "error" in m:
-            print(f"Spotify : {m['error'].get('message')}", file=sys.stderr)
+            print(f"Spotify: {m['error'].get('message')}", file=sys.stderr)
         elif done:
             done(m["result"])
         elif m.get("method") == "Target.targetCreated" and self.session is None:
             info = m["params"]["targetInfo"]
             if info["type"] == "page" and not self.window_id:
-                self.window_id = 0  # réservé en attendant la réponse
+                self.window_id = 0  # reserved while waiting for the answer
                 self.call("Target.attachToTarget",
                           {"targetId": info["targetId"], "flatten": True}, self.attached, True)
                 self.call("Browser.getWindowForTarget", {"targetId": info["targetId"]},
@@ -187,7 +187,7 @@ class Spotify:
             self.call("Runtime.evaluate",
                       {"expression": f"window.screenpadMode?.({json.dumps(text)})"})
 
-    # --- fenêtre ---------------------------------------------------------
+    # --- window ----------------------------------------------------------
     def got_window(self, result):
         self.window_id = result["windowId"]
         self.settle()
@@ -197,8 +197,8 @@ class Spotify:
                   {"windowId": self.window_id, "bounds": values}, browser=True)
 
     def settle(self, tries=8):
-        """Amène la fenêtre à l'état voulu. Chrome impose de repasser par « normal »
-        et applique chaque étape avec retard : on relit l'état et on recommence."""
+        """Brings the window to the wanted state. Chrome requires going through "normal"
+        and applies each step late: read the state again and retry."""
         if not self.window_id or not tries:
             return
         wanted = "fullscreen" if self.visible else "minimized"
@@ -216,7 +216,7 @@ class Spotify:
             GLib.timeout_add(200, lambda: self.settle(tries - 1))
         self.call("Browser.getWindowBounds", {"windowId": self.window_id}, check, True)
 
-    # --- tactile ---------------------------------------------------------
+    # --- touch -----------------------------------------------------------
     def touch(self, kind, x, y):
         a = self.area()
         name = {"down": "touchStart", "move": "touchMove", "up": "touchEnd",
